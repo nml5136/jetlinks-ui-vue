@@ -1,4 +1,7 @@
 {
+    "Instance.modbusStatus.online": "在线",
+    "Instance.modbusStatus.offline": "离线",
+    "Instance.modbusStatus.communicationError": "通信异常",
     "device.data.751276-0": "整数型",
     "device.data.751276-1": "长整数型",
     "device.data.751276-2": "单精度浮点型",

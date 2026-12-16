@@ -9,7 +9,7 @@
             <JProTable
                 ref="instanceRef"
                 :columns="columns"
-                :request="query"
+                :request="queryWithHealth"
                 :defaultParams="{
                     sorts: [{ name: 'createTime', order: 'desc' }, { name: 'name', order: 'desc'}],
                 }"
@@ -51,12 +51,13 @@
                         @click="handleClick"
                         :actions="getActions(slotProps, 'card')"
                         :active="_selectedRowKeys.includes(slotProps.id)"
-                        :status="slotProps.state?.value"
-                        :statusText="slotProps.state?.text"
+                        :status="displayState(slotProps)?.value"
+                        :statusText="displayState(slotProps)?.text"
                         :statusNames="{
                             online: 'processing',
                             offline: 'error',
                             notActive: 'warning',
+                            communicationError: 'warning',
                         }"
                     >
                         <template #img>
@@ -119,15 +120,18 @@
                     </CardBox>
                 </template>
                 <template #state="slotProps">
-                    <j-badge-status
-                        :status="slotProps.state?.value"
-                        :text="slotProps.state?.text"
-                        :statusNames="{
-                            online: 'processing',
-                            offline: 'error',
-                            notActive: 'warning',
-                        }"
-                    />
+                    <a-tooltip :title="modbusHealth[slotProps.id]?.error">
+                        <j-badge-status
+                            :status="displayState(slotProps)?.value"
+                            :text="displayState(slotProps)?.text"
+                            :statusNames="{
+                                online: 'processing',
+                                offline: 'error',
+                                notActive: 'warning',
+                                communicationError: 'warning',
+                            }"
+                        />
+                    </a-tooltip>
                 </template>
                 <template #createTime="slotProps">
                     <span>{{
@@ -200,6 +204,7 @@
 <script setup lang="ts">
 import {
     query,
+    queryModbusHealth,
     _delete,
     _deploy,
     _undeploy,
@@ -234,6 +239,51 @@ import { useTermOptions } from '@jetlinks-web/components/es/Search/hooks/useTerm
 import {deviceStateList} from "@device-manager-ui/views/device/data";
 
 const { t: $t } = useI18n();
+
+type ModbusHealth = { deviceId: string; state: 'online' | 'offline' | 'communicationError'; error?: string };
+const modbusHealth = ref<Record<string, ModbusHealth>>({});
+let visibleDeviceIds: string[] = [];
+let healthGeneration = 0;
+let healthBusy = false;
+
+const refreshHealth = async () => {
+    if (healthBusy || !visibleDeviceIds.length) return;
+    healthBusy = true;
+    const generation = healthGeneration;
+    try {
+        const response: any = await queryModbusHealth(visibleDeviceIds);
+        if (generation === healthGeneration) {
+            modbusHealth.value = Object.fromEntries((response.result || []).map((item: ModbusHealth) => [item.deviceId, item]));
+        }
+    } catch {
+        if (generation === healthGeneration) modbusHealth.value = {};
+    } finally {
+        healthBusy = false;
+        if (generation !== healthGeneration && visibleDeviceIds.length) void refreshHealth();
+    }
+};
+
+const queryWithHealth = async (data: Record<string, any>) => {
+    const response: any = await query(data);
+    visibleDeviceIds = (response.result?.data || []).map((item: any) => item.id).filter(Boolean).slice(0, 200);
+    healthGeneration++;
+    modbusHealth.value = {};
+    void refreshHealth();
+    return response;
+};
+
+const displayState = (device: any) => {
+    const health = modbusHealth.value[device.id];
+    if (!health || device.state?.value === 'notActive') return device.state;
+    return { value: health.state, text: $t(`Instance.modbusStatus.${health.state}`) };
+};
+
+const healthTimer = window.setInterval(() => void refreshHealth(), 5000);
+onUnmounted(() => {
+    healthGeneration++;
+    visibleDeviceIds = [];
+    window.clearInterval(healthTimer);
+});
 
 const instanceRef = ref<Record<string, any>>({});
 const params = ref<Record<string, any>>({});
