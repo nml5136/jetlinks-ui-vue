@@ -40,6 +40,9 @@ export const detail = (id: string, hiddenError?: any) => request.get<DeviceInsta
  */
 export const query = (data?: Record<string, any>) => request.post('/device-instance/_query', data)
 
+export const queryModbusHealth = (ids: string[]) =>
+    request.post('/modbus/device-health/_query', ids, { hiddenError: true })
+
 /**
  * 不分页查询设备
  * @param data
