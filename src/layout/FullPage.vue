@@ -51,6 +51,7 @@ const styles = computed(() => {
 
 onMounted(() => {
   setTimeout(() => {
+    if (!fullPage.value) return
     const top = fullPage.value.getBoundingClientRect().top
     const _y = top < 0 ? 0 : top
     const height = _y + props.extraHeight + props.padding
