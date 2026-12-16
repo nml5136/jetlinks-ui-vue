@@ -1895,6 +1895,8 @@
     "Media.index.962215-7": "接入方式",
     "Media.index.962215-8": "消息协议",
     "Media.index.962215-9": "操作成功",
+    "Media.gateway.noPermission": "当前账号没有新增或编辑此视频网关的权限",
+    "Media.gateway.unavailable": "视频网关表单加载失败，请检查是否已部署配套的视频接入页面并刷新重试。",
     "Media.Onvif.507446-0": "基本信息",
     "Media.Onvif.507446-1": "名称",
     "Media.Onvif.507446-2": "请输入名称",
