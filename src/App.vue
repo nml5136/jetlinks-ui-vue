@@ -2,9 +2,7 @@
   <ConfigProvider
     :locale="language[systemStore.language]"
     :componentsLocale="componentsLocale[systemStore.language]"
-    :IconConfig="{
-      scriptUrl: '//at.alicdn.com/t/c/font_4035907_u9qt3der4l.js'
-    }"
+    :IconConfig="{ scriptUrl: iconScript }"
     :theme="themeConfig"
   >
     <router-view />
@@ -26,6 +24,9 @@ import { initPersonal } from '@/utils'
 const route = useRoute()
 
 const systemStore = useSystemStore()
+const iconScript = import.meta.env.VITE_STATION_OFFLINE === 'true'
+  ? './icons/iconfont.js'
+  : '//at.alicdn.com/t/c/font_4035907_u9qt3der4l.js'
 
 const language = {
   en: enUs,

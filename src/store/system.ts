@@ -54,11 +54,11 @@ export const useSystemStore = defineStore('system', () => {
    * 修改浏览器标签ico
    * @param url
    */
-  const changeIco = (url: string) => {
-    ico.value = url
+  const changeIco = (url?: string) => {
+    ico.value = url || '/favicon.ico'
     const icoDom: any = document.querySelector('link[rel="icon"]')!;
     if (!icoDom) return
-    icoDom.href = url
+    icoDom.href = ico.value
   }
 
   const changeTitle = (value: string) => {
@@ -68,20 +68,17 @@ export const useSystemStore = defineStore('system', () => {
   const setDocumentTitle = () => {
     const _data = systemInfo.value['front']
     if (_data) {
-      const ico: any = document.querySelector('link[rel="icon"]');
-      if (!ico) return
-      ico.href = _data.ico;
+      changeIco(_data.ico)
       document.title = _data.title || '';
     }
   }
 
   const handleFront = (_value: any) => {
+    if (!_value) return
     layout.title = _value.title
     layout.logo = _value.logo
     theme.value = _value.headerTheme
-    changeIco(_value.ico)
     setDocumentTitle()
-    changeTitle(_value.title)
   }
 
   const queryInfo = async () => {
