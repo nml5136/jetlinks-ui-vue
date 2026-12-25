@@ -443,10 +443,20 @@
             "sortIndex": 1,
             "url": "/iot/rule-engine/Instance",
             "icon": "icon-changjingliandong",
+            "options": {
+              "visualRuleEditor": true
+            },
             "showPage": [
               "rule-instance"
             ],
-            "permissions": [],
+            "permissions": [
+              {
+                "permission": "rule-instance",
+                "actions": [
+                  "query"
+                ]
+              }
+            ],
             "buttons": [
               {
                 "id": "view",
@@ -458,31 +468,7 @@
                 },
                 "permissions": [
                   {
-                    "permission": "template",
-                    "actions": [
-                      "query"
-                    ]
-                  },
-                  {
-                    "permission": "network-config",
-                    "actions": [
-                      "query"
-                    ]
-                  },
-                  {
                     "permission": "rule-instance",
-                    "actions": [
-                      "query"
-                    ]
-                  },
-                  {
-                    "permission": "notifier",
-                    "actions": [
-                      "query"
-                    ]
-                  },
-                  {
-                    "permission": "datasource-config",
                     "actions": [
                       "query"
                     ]
@@ -490,88 +476,18 @@
                 ]
               },
               {
-                "id": "action",
-                "name": "启/禁用",
+                "id": "add",
+                "name": "新增",
                 "i18nMessages": {
-                  "zh_CN": "启/禁用",
-                  "en_US": "Enable/Disable",
-                  "en": "Enable/Disable"
+                  "zh_CN": "新增",
+                  "en_US": "Create",
+                  "en": "Create"
                 },
                 "permissions": [
                   {
-                    "permission": "template",
-                    "actions": [
-                      "query"
-                    ]
-                  },
-                  {
-                    "permission": "network-config",
-                    "actions": [
-                      "query"
-                    ]
-                  },
-                  {
                     "permission": "rule-instance",
                     "actions": [
-                      "stop",
-                      "query",
-                      "start",
-                      "save",
-                      "execute"
-                    ]
-                  },
-                  {
-                    "permission": "notifier",
-                    "actions": [
-                      "query"
-                    ]
-                  },
-                  {
-                    "permission": "datasource-config",
-                    "actions": [
-                      "query"
-                    ]
-                  }
-                ]
-              },
-              {
-                "id": "delete",
-                "name": "删除",
-                "i18nMessages": {
-                  "zh_CN": "删除",
-                  "en_US": "Delete",
-                  "en": "Delete"
-                },
-                "permissions": [
-                  {
-                    "permission": "template",
-                    "actions": [
-                      "query"
-                    ]
-                  },
-                  {
-                    "permission": "network-config",
-                    "actions": [
-                      "query"
-                    ]
-                  },
-                  {
-                    "permission": "rule-instance",
-                    "actions": [
-                      "query",
-                      "delete"
-                    ]
-                  },
-                  {
-                    "permission": "notifier",
-                    "actions": [
-                      "query"
-                    ]
-                  },
-                  {
-                    "permission": "datasource-config",
-                    "actions": [
-                      "query"
+                      "save"
                     ]
                   }
                 ]
@@ -586,78 +502,213 @@
                 },
                 "permissions": [
                   {
-                    "permission": "template",
-                    "actions": [
-                      "query"
-                    ]
-                  },
-                  {
-                    "permission": "network-config",
-                    "actions": [
-                      "query"
-                    ]
-                  },
-                  {
                     "permission": "rule-instance",
                     "actions": [
-                      "query",
-                      "save",
-                      "execute"
-                    ]
-                  },
-                  {
-                    "permission": "notifier",
-                    "actions": [
-                      "query"
-                    ]
-                  },
-                  {
-                    "permission": "datasource-config",
-                    "actions": [
-                      "query"
+                      "save"
                     ]
                   }
                 ]
               },
               {
-                "id": "add",
-                "name": "新增",
+                "id": "validate",
+                "name": "校验",
                 "i18nMessages": {
-                  "zh_CN": "新增",
-                  "en_US": "Add",
-                  "en": "Add"
+                  "zh_CN": "校验",
+                  "en_US": "Validate",
+                  "en": "Validate"
                 },
                 "permissions": [
                   {
-                    "permission": "template",
+                    "permission": "rule-instance",
                     "actions": [
-                      "query"
+                      "validate"
                     ]
-                  },
-                  {
-                    "permission": "network-config",
-                    "actions": [
-                      "query"
-                    ]
-                  },
+                  }
+                ]
+              },
+              {
+                "id": "simulate",
+                "name": "模拟",
+                "i18nMessages": {
+                  "zh_CN": "模拟",
+                  "en_US": "Simulate",
+                  "en": "Simulate"
+                },
+                "permissions": [
                   {
                     "permission": "rule-instance",
                     "actions": [
-                      "query",
-                      "save",
-                      "execute"
+                      "simulate"
                     ]
-                  },
+                  }
+                ]
+              },
+              {
+                "id": "submit",
+                "name": "提交审核",
+                "i18nMessages": {
+                  "zh_CN": "提交审核",
+                  "en_US": "Submit",
+                  "en": "Submit"
+                },
+                "permissions": [
                   {
-                    "permission": "notifier",
+                    "permission": "rule-instance",
                     "actions": [
-                      "query"
+                      "submit"
                     ]
-                  },
+                  }
+                ]
+              },
+              {
+                "id": "review",
+                "name": "审核",
+                "i18nMessages": {
+                  "zh_CN": "审核",
+                  "en_US": "Review",
+                  "en": "Review"
+                },
+                "permissions": [
                   {
-                    "permission": "datasource-config",
+                    "permission": "rule-instance",
                     "actions": [
-                      "query"
+                      "review"
+                    ]
+                  }
+                ]
+              },
+              {
+                "id": "publish",
+                "name": "发布",
+                "i18nMessages": {
+                  "zh_CN": "发布",
+                  "en_US": "Publish",
+                  "en": "Publish"
+                },
+                "permissions": [
+                  {
+                    "permission": "rule-instance",
+                    "actions": [
+                      "publish"
+                    ]
+                  }
+                ]
+              },
+              {
+                "id": "rollback",
+                "name": "回退",
+                "i18nMessages": {
+                  "zh_CN": "回退",
+                  "en_US": "Rollback",
+                  "en": "Rollback"
+                },
+                "permissions": [
+                  {
+                    "permission": "rule-instance",
+                    "actions": [
+                      "rollback"
+                    ]
+                  }
+                ]
+              },
+              {
+                "id": "start",
+                "name": "启用",
+                "i18nMessages": {
+                  "zh_CN": "启用",
+                  "en_US": "Start",
+                  "en": "Start"
+                },
+                "permissions": [
+                  {
+                    "permission": "rule-instance",
+                    "actions": [
+                      "start"
+                    ]
+                  }
+                ]
+              },
+              {
+                "id": "stop",
+                "name": "停用",
+                "i18nMessages": {
+                  "zh_CN": "停用",
+                  "en_US": "Stop",
+                  "en": "Stop"
+                },
+                "permissions": [
+                  {
+                    "permission": "rule-instance",
+                    "actions": [
+                      "stop"
+                    ]
+                  }
+                ]
+              },
+              {
+                "id": "debug",
+                "name": "运行诊断",
+                "i18nMessages": {
+                  "zh_CN": "运行诊断",
+                  "en_US": "Diagnostics",
+                  "en": "Diagnostics"
+                },
+                "permissions": [
+                  {
+                    "permission": "rule-instance",
+                    "actions": [
+                      "debug"
+                    ]
+                  }
+                ]
+              },
+              {
+                "id": "import",
+                "name": "导入",
+                "i18nMessages": {
+                  "zh_CN": "导入",
+                  "en_US": "Import",
+                  "en": "Import"
+                },
+                "permissions": [
+                  {
+                    "permission": "rule-instance",
+                    "actions": [
+                      "import"
+                    ]
+                  }
+                ]
+              },
+              {
+                "id": "export",
+                "name": "导出",
+                "i18nMessages": {
+                  "zh_CN": "导出",
+                  "en_US": "Export",
+                  "en": "Export"
+                },
+                "permissions": [
+                  {
+                    "permission": "rule-instance",
+                    "actions": [
+                      "export"
+                    ]
+                  }
+                ]
+              },
+              {
+                "id": "delete",
+                "name": "删除",
+                "i18nMessages": {
+                  "zh_CN": "删除",
+                  "en_US": "Delete",
+                  "en": "Delete"
+                },
+                "permissions": [
+                  {
+                    "permission": "rule-instance",
+                    "actions": [
+                      "delete"
                     ]
                   }
                 ]
@@ -667,8 +718,7 @@
               "text": "支持",
               "value": "support"
             },
-            "supportDataAccess": true,
-            "assetType": "ruleInstance"
+            "supportDataAccess": false
           },
           {
             "code": "rule-engine/Scene",

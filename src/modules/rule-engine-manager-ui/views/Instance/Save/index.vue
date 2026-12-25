@@ -24,7 +24,7 @@
                         :placeholder="$t('Save.index.020451-5')"
                     />
                 </a-form-item>
-                <a-form-item :label="$t('Save.index.020451-6')" name="describe">
+                <a-form-item :label="$t('Save.index.020451-6')" name="description">
                     <a-textarea
                         v-model:value="modelRef.description"
                         :placeholder="$t('Save.index.020451-7')"
@@ -43,65 +43,42 @@ import { saveRule, modify } from '../../../api/instance';
 import { onlyMessage } from '@jetlinks-web/utils';
 import { useI18n } from 'vue-i18n'
 
+import type { FormInstance } from 'ant-design-vue'
+import type { FlowRow, Metadata } from '../../../api/instance'
+
 const { t: $t } = useI18n()
-
-const emit = defineEmits(['success', 'closeSave']);
-const props = defineProps({
-    data: {
-        type: Object,
-    },
-});
-
-const productList = ref<Record<string, any>[]>([]);
-const loading = ref<boolean>(false);
-const formRef = ref();
-const modelRef = ref();
-modelRef.value = {...props.data};
+const emit = defineEmits(['success', 'closeSave'])
+const props = defineProps<{ data?: FlowRow }>()
+const loading = ref(false)
+const formRef = ref<FormInstance>()
+const modelRef = reactive<Metadata>({
+    name: props.data?.name || '',
+    description: props.data?.description || ''
+})
 const rules = {
     name: [
-        {
-            required: true,
-            message: $t('Save.index.020451-5'),
-        },
-        {
-            max: 64,
-            message: $t('Save.index.020451-8'),
-        },
-    ],
-};
-const handleCancel = () => {
-    emit('closeSave');
-};
-
-const handleSave = () => {
-    formRef.value
-        .validate()
-        .then(async () => {
-            loading.value = true;
-            if (!modelRef.value?.id) {
-                let resp = await saveRule(modelRef.value);
-                loading.value = false;
-                if (resp.status === 200) {
-                    onlyMessage($t('Save.index.020451-9'));
-                    emit('closeSave');
-                    emit('success');
-                } else {
-                    onlyMessage($t('Save.index.020451-10'), 'error');
-                }
-            } else {
-                let resp = await modify(modelRef.value?.id, modelRef.value);
-                loading.value = false;
-                if (resp.status === 200) {
-                    onlyMessage($t('Save.index.020451-9'));
-                    emit('closeSave');
-                    emit('success');
-                } else {
-                    onlyMessage($t('Save.index.020451-11'), 'error');
-                }
-            }
-        })
-        .catch((err: any) => {
-            console.log('error', err);
-        });
-};
+        { required: true, whitespace: true, message: $t('Save.index.020451-5') },
+        { max: 64, message: $t('Save.index.020451-8') }
+    ]
+}
+const handleCancel = () => emit('closeSave')
+const handleSave = async () => {
+    if (loading.value || !formRef.value) return
+    const valid = await formRef.value.validate().then(() => true, () => false)
+    if (!valid) return
+    loading.value = true
+    try {
+        const row = props.data
+        const response = row
+            ? await modify(row.id, { ...modelRef, controlRev: row.controlRev })
+            : await saveRule({ ...modelRef })
+        if (response.status === 200) {
+            onlyMessage($t('Save.index.020451-9'))
+            emit('closeSave')
+            emit('success')
+        }
+    } finally {
+        loading.value = false
+    }
+}
 </script>
