@@ -1,0 +1,289 @@
+.va-shell,
+.va-dialog {
+  --va-line: var(--ant-color-border-secondary, #e8ecf2);
+  --va-ink: var(--ant-color-text, #192434);
+  --va-sub: var(--ant-color-text-secondary, #667386);
+  --va-tint: var(--ant-color-fill-quaternary, #f6f8fb);
+  --va-accent: var(--ant-color-primary, #315efb);
+  color: var(--va-ink);
+  font-size: 14px;
+  min-width: 0;
+  .va-panel {
+    background: var(--ant-color-bg-container, #fff);
+    border-radius: 6px;
+    padding: 20px;
+    min-width: 0;
+  }
+  .va-gap {
+    margin-bottom: 16px;
+  }
+  .va-empty {
+    display: grid;
+    min-height: 360px;
+    place-content: center;
+    justify-items: center;
+    background: white;
+  }
+  .va-tools,
+  .va-title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+  .va-title,
+  .va-section {
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 24px;
+  }
+  .va-tools .va-title {
+    margin: 0;
+  }
+  .va-section {
+    margin: 18px 0 10px;
+  }
+  .va-muted {
+    color: var(--va-sub);
+    font-size: 13px;
+    line-height: 1.6;
+    font-weight: 400;
+  }
+  .va-mono {
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+  .va-cols {
+    display: grid;
+    gap: 16px;
+    grid-template-columns: minmax(0, 1.85fr) minmax(300px, 1fr);
+    align-items: start;
+  }
+  .va-pair {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+  .va-metrics {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 1px;
+    background: var(--va-line);
+    border-radius: 6px;
+    overflow: hidden;
+    margin-bottom: 16px;
+  }
+  .va-metric {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    background: white;
+    padding: 20px 24px;
+    min-width: 0;
+  }
+  .va-metric .anticon {
+    font-size: 22px;
+    width: 44px;
+    height: 44px;
+    flex-shrink: 0;
+    border-radius: 10px;
+    display: grid;
+    place-content: center;
+    background: #eef4ff;
+    color: #315efb;
+  }
+  .va-metric:nth-child(2) .anticon {
+    background: #e5f8f2;
+    color: #068667;
+  }
+  .va-metric:nth-child(3) .anticon {
+    background: #f2eeff;
+    color: #7956d9;
+  }
+  .va-metric:nth-child(4) .anticon {
+    background: #fff2e2;
+    color: #ac5c13;
+  }
+  .va-metric strong {
+    display: block;
+    font-weight: 600;
+    font-size: 26px;
+    line-height: 1.4;
+    font-variant-numeric: tabular-nums;
+  }
+  .va-metric small {
+    font-size: 14px;
+    font-weight: 400;
+    color: var(--va-sub);
+  }
+  .va-types {
+    display: flex;
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
+  .va-picker {
+    width: 232px;
+    max-width: 100%;
+  }
+  .va-input {
+    width: 100%;
+  }
+  .va-link {
+    color: var(--va-accent);
+    border: 0;
+    background: none;
+    padding: 0;
+    cursor: pointer;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    text-align: left;
+  }
+  .va-link:hover {
+    text-decoration: underline;
+  }
+  .va-raw {
+    margin-top: 12px;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .va-raw summary {
+    cursor: pointer;
+    color: var(--va-sub);
+    font-size: 13px;
+    line-height: 2;
+  }
+  .va-raw pre,
+  .va-code {
+    font-family: ui-monospace, Consolas, monospace;
+    font-size: 13px;
+    tab-size: 2;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .va-raw pre {
+    max-height: 350px;
+    overflow: auto;
+    background: var(--va-tint);
+    padding: 12px;
+    margin: 6px 0;
+  }
+  .va-form {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(195px, 100%), 1fr));
+    gap: 12px 16px;
+  }
+  .va-field {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+    font-size: 13px;
+  }
+  .va-field .ant-input-number,
+  .va-field .ant-select {
+    width: 100%;
+    min-width: 0;
+  }
+  .va-field .ant-switch {
+    align-self: flex-start;
+  }
+  .va-full {
+    grid-column: 1 / -1;
+  }
+  .va-divider {
+    border: 0;
+    border-top: 1px solid var(--va-line);
+    margin: 16px 0;
+  }
+  .va-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+  .va-flex {
+    flex: 1 1 160px;
+    min-width: 0;
+  }
+  .va-kv {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 10px 18px;
+    align-items: start;
+  }
+  .va-kv > span:nth-child(odd) {
+    color: var(--va-sub);
+  }
+  .va-kv > span {
+    overflow-wrap: anywhere;
+  }
+  .ant-table-cell {
+    overflow-wrap: anywhere;
+  }
+  .ant-tag {
+    margin-inline-end: 4px;
+  }
+  .ant-space-item {
+    min-width: 0;
+  }
+  .ant-drawer-body {
+    min-height: 0;
+  }
+  .va-list-line {
+    padding: 12px 0;
+    border-bottom: 1px solid var(--va-line);
+  }
+  .va-list-line:last-child {
+    border: 0;
+  }
+  .va-error {
+    color: var(--ant-color-error, #bc2a2a);
+    overflow-wrap: anywhere;
+  }
+  @media (max-width: 1200px) {
+    .va-cols {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .va-metric {
+      padding: 14px;
+      gap: 10px;
+    }
+  }
+  @media (max-width: 960px) {
+    .va-pair {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .va-metrics {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .va-panel {
+      padding: 14px;
+    }
+  }
+  @media (max-width: 580px) {
+    .va-metric .anticon {
+      display: none;
+    }
+    .va-metric strong {
+      font-size: 22px;
+    }
+  }
+}
+.va-shell {
+  padding: 16px;
+  min-width: 0;
+  background: var(--ant-color-bg-layout, #f1f3f7);
+  container-type: inline-size;
+}
+@container (max-width: 850px) {
+  .va-shell .va-cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .va-shell .va-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

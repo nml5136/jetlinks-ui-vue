@@ -92,6 +92,9 @@
         </template>
         <template #extra>
             <a-space>
+                <a-button v-if="hasVideoAnalysis" @click="openVideoAnalysis">
+                    <AIcon type="VideoCameraOutlined" />{{ $t('Detail.videoAnalysis') }}
+                </a-button>
                 <a-button
                     @click="onClick"
                     v-if="_arr.includes(instanceStore.current?.accessProvider || '') && userStore.isAdmin"
@@ -186,6 +189,21 @@ const list = ref([...initList]);
 const isRefresh = ref(false)
 const aiStore = useAIStore()
 const permissionStore = useAuthStore();
+const hasVideoAnalysis = computed(() => {
+    const device = instanceStore.current;
+    if (!device?.id || !menuStory.hasMenu('video-analysis')) return false;
+    return [device.metadata, device.productMetadata].some(raw => {
+        try {
+            const model = typeof raw === 'string' ? JSON.parse(raw) : raw;
+            return Array.isArray(model?.properties) && model.properties.some((p: { id?: string }) => p.id === 'streamState');
+        } catch {
+            return false;
+        }
+    });
+});
+const openVideoAnalysis = () => menuStory.jumpPage('video-analysis', {
+    query: { device: String(instanceStore.current.id), section: 'live' }
+});
 const _arr = ['agent-device-gateway', 'agent-media-device-gateway']
 const getStatus = (id: string) => {
     if(statusRef.value){

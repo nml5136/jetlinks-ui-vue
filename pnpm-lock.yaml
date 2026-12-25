@@ -264,6 +264,8 @@ importers:
 
   src/modules/jetlinks-media-ui: {}
 
+  src/modules/media-analytics-ui: {}
+
   src/modules/network-card-manager-ui: {}
 
   src/modules/notify-manager-ui: {}
