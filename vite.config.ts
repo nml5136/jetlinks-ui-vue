@@ -35,6 +35,7 @@ const federationSharedMap = {
 // https://vitejs.dev/config/
 export default defineConfig(({ mode }) => {
   const env: Partial<ImportMetaEnv> = loadEnv(mode, process.cwd())
+  const stationProxy = { target: env.VITE_APP_DEV_PROXY_URL, changeOrigin: true }
 
   const moduleNameIndex = process.argv.indexOf('--module-name')
   const mavenName = moduleNameIndex !== -1 ? process.argv[moduleNameIndex + 1] : null
@@ -121,11 +122,13 @@ export default defineConfig(({ mode }) => {
       cors: true,
       proxy: {
         [env.VITE_APP_BASE_API]: {
-          target: env.VITE_APP_DEV_PROXY_URL,
+          ...stationProxy,
           ws: true,
-          changeOrigin: true,
           rewrite: (path) => path.replace(new RegExp(`^${env.VITE_APP_BASE_API}`), '')
-        }
+        },
+        '^/authorize/me(?:[?]|$)': stationProxy,
+        '^/device/(?:instance|product)/_query(?:[?]|$)': stationProxy,
+        '^/gateway/device/[^/]+/_(?:startup|shutdown)(?:[?]|$)': stationProxy
       }
     },
     css: {
