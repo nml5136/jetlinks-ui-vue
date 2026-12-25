@@ -92,6 +92,9 @@
         </template>
         <template #extra>
             <a-space>
+                <a-button v-if="canAnalyze" @click="openAnalysis">
+                    {{ $t('Detail.videoAnalytics') }}
+                </a-button>
                 <a-button
                     @click="onClick"
                     v-if="_arr.includes(instanceStore.current?.accessProvider || '') && userStore.isAdmin"
@@ -186,6 +189,24 @@ const list = ref([...initList]);
 const isRefresh = ref(false)
 const aiStore = useAIStore()
 const permissionStore = useAuthStore();
+const canAnalyze = computed(() => {
+    const item = instanceStore.current
+    if (!item?.id || (!menuStory.hasMenu('video-analytics-live') && !permissionStore.hasPermission('video-binding:play'))) return false
+    try {
+        const metadata = JSON.parse(item.metadata || item.productMetadata || '{}')
+        return metadata.properties?.some((property: { id: string }) => property.id === 'streamState')
+    } catch {
+        return false
+    }
+})
+const openAnalysis = () => {
+    if (menuStory.hasMenu('video-analytics-live')) {
+        menuStory.jumpPage('video-analytics-live', { query: { device: String(instanceStore.current.id) } })
+        return
+    }
+    const query = new URLSearchParams({ analysisDevice: String(instanceStore.current.id) })
+    window.open('/media-ui/index.html?' + query, '_blank', 'noopener,noreferrer')
+}
 const _arr = ['agent-device-gateway', 'agent-media-device-gateway']
 const getStatus = (id: string) => {
     if(statusRef.value){

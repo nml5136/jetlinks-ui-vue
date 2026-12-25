@@ -129,6 +129,9 @@ export default defineConfig(({ mode }) => {
         // 视频子应用使用站端同源路径，保留原始路径和流式响应。
         '^/media-ui(?:/|[?]|$)': stationProxy,
         '/media/': stationProxy,
+        '/video-ai/': env.VITE_STATION_AI_PROXY
+          ? { target: env.VITE_STATION_AI_PROXY, changeOrigin: true }
+          : stationProxy,
         '^/authorize/me(?:[?]|$)': stationProxy,
         '^/device/(?:instance|product)/_query(?:[?]|$)': stationProxy,
         '^/gateway/device/[^/]+/_(?:startup|shutdown)(?:[?]|$)': stationProxy
