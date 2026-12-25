@@ -1892,6 +1892,8 @@
     "Media.index.962215-7": "Access method",
     "Media.index.962215-8": "Message Protocol",
     "Media.index.962215-9": "Operation successful",
+    "Media.gateway.noPermission": "You do not have permission to create or edit this video gateway.",
+    "Media.gateway.unavailable": "Could not load the video gateway form. Check that the matching video UI is deployed and refresh the page.",
     "Media.Onvif.507446-0": "essential information",
     "Media.Onvif.507446-1": "name",
     "Media.Onvif.507446-2": "Please enter a name",

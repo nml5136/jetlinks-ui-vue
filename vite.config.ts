@@ -126,6 +126,9 @@ export default defineConfig(({ mode }) => {
           ws: true,
           rewrite: (path) => path.replace(new RegExp(`^${env.VITE_APP_BASE_API}`), '')
         },
+        // 视频子应用使用站端同源路径，保留原始路径和流式响应。
+        '^/media-ui(?:/|[?]|$)': stationProxy,
+        '/media/': stationProxy,
         '^/authorize/me(?:[?]|$)': stationProxy,
         '^/device/(?:instance|product)/_query(?:[?]|$)': stationProxy,
         '^/gateway/device/[^/]+/_(?:startup|shutdown)(?:[?]|$)': stationProxy
