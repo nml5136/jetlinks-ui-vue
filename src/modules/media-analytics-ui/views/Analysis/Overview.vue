@@ -31,7 +31,7 @@
       <DeploymentUnitOutlined />
       <div>
         <div class="va-muted">{{ tr('已发布模型版本') }}</div>
-        <strong>{{ models }}</strong>
+        <strong>{{ releasedModels.length }}</strong>
       </div>
     </div>
   </div>
@@ -135,10 +135,9 @@ import { useWorkspace } from '../../workspace'
 import { tr, term } from '../../format'
 import TaskList from '../../components/TaskList.vue'
 import EventStream from '../../components/EventStream.vue'
-const { state, inputs, can, routeTo } = useWorkspace()
+const { state, inputs, can, routeTo, releasedModels } = useWorkspace()
 const enabled = computed(() => state.graphs.filter((x) => x.target === 'RUNNING'))
 const templates = computed(() => state.assets.filter((a) => a.kind === 'template' && a.status === 'RELEASED'))
-const models = computed(() => state.assets.filter((a) => a.kind === 'model' && a.status === 'RELEASED').length)
 const scenes = computed(() =>
   [
     { id: 'personnel', icon: TeamOutlined },

@@ -2,7 +2,8 @@ import { test, expect, type Page } from '@playwright/test'
 import { existsSync, statSync } from 'node:fs'
 import { resolve } from 'node:path'
 import menus from '../../src/modules/device-manager-ui/baseMenu.json'
-import type { AnalysisEvent, Graph, Status } from '../../src/modules/media-analytics-ui/api/types'
+import type { AnalysisEvent, Asset, Graph, Status } from '../../src/modules/media-analytics-ui/api/types'
+import { sections, pageName } from '../../src/modules/media-analytics-ui/routing'
 import { projection, convex } from '../../src/modules/media-analytics-ui/editor/geometry'
 import { evaluate, pair, type Annotations } from '../../src/modules/media-analytics-ui/lab/evaluate'
 
@@ -12,6 +13,22 @@ const media = resolve('../jetlinks-community/jetlinks-manager/media-manager/ui/d
 const prefix = '/media/analytics/'
 const digest = 'a'.repeat(64)
 const sample = { ref: 'sample-fixture', name: '测试素材' }
+const detector: Asset = {
+  kind: 'model',
+  id: 'yolox-s',
+  version: '1.0.0',
+  digest,
+  status: 'RELEASED',
+  updated_ms: 5000,
+  definition: {
+    kind: 'model',
+    id: 'yolox-s',
+    version: '1.0.0',
+    title: 'YOLOX-S',
+    variants: { default: 'b'.repeat(64) },
+    capabilities: { 'object.person.detect': '1' }
+  }
+}
 const spec: Graph = {
   graph: 'gate',
   test: true,
@@ -42,8 +59,14 @@ async function open(
   fixture: {
     status?: Partial<Status> | number
     graph?: Graph
+    catalog?: Asset[]
+    catalogFailed?: boolean
     readings?: unknown[]
     channel?: boolean
+    top?: boolean
+    outdated?: boolean
+    busy?: boolean
+    unsupported?: boolean
   } = {}
 ) {
   test.skip(!existsSync('dist/index.html'), '需先构建 Community UI 的 server 版本')
@@ -52,7 +75,10 @@ async function open(
   if (!dir || !('children' in dir) || !Array.isArray(dir.children)) throw new Error('缺少设备菜单')
   const children: unknown[] = dir.children
   const actions = [
-    { id: 'video-analytics', actions: ['query', 'save', 'publish', 'manage', 'review', 'evidence'] },
+    {
+      id: 'video-analytics',
+      actions: ['query', 'save', 'publish', 'manage', 'review', 'evidence', 'configure', 'operate']
+    },
     { id: 'video-binding', actions: ['query', 'play', 'snapshot'] }
   ]
   for (const [code, name] of [
@@ -73,8 +99,36 @@ async function open(
       buttons: [],
       permissions: actions.map((p) => ({ permission: p.id, actions: ['query'] }))
     }
-    children.push(item)
+    if (fixture.top && code === 'video-analysis') {
+      const root = 'video-analytics'
+      const pages = (Object.keys(sections) as (keyof typeof sections)[]).map((section, n) => ({
+        ...item,
+        id: pageName(section),
+        code: pageName(section),
+        name: sections[section],
+        sortIndex: n + 1,
+        parentId: root,
+        url: '/video-analytics/' + (section === 'points' ? 'meters' : section),
+        options: { show: true, meta: { componentCode: 'video-analysis', section } }
+      }))
+      const list: unknown[] = menu
+      list.push({
+        id: root,
+        code: root,
+        name: '视频智能分析',
+        url: '/video-analytics',
+        owner: 'iot',
+        sortIndex: 2,
+        status: 1,
+        icon: 'icon-shipinwangguan',
+        options: { show: true },
+        children: pages
+      })
+    } else children.push(item)
   }
+  let registered = false
+  const endpoint = 'http://127.0.0.1:18942'
+  const approved = 'rtsp://relay.test:554'
   const requests: string[] = []
   const writes: { path: string; data: Record<string, unknown> }[] = []
   const streams: { url: string; token: string }[] = []
@@ -100,7 +154,9 @@ async function open(
       '/system/config/scopes': [{ scope: 'front', properties: { title: 'Station', logo: '/logo.png' } }],
       '/menu/user-own/tree': menu,
       '/authorize/me': { permissions: actions },
-      '/media/bindings': fixture.channel ? [camera] : []
+      '/media/bindings': fixture.channel
+        ? [camera, { ...camera, deviceId: 'north', deviceName: '北门', enabled: false }]
+        : []
     }
     if (pathname === '/media/bindings/west/live.mp4') {
       streams.push({ url: req.url(), token: req.headers()['x-access-token'] })
@@ -112,12 +168,33 @@ async function open(
     if (path === 'status') {
       if (typeof fixture.status === 'number')
         return route.fulfill({ status: fixture.status, json: { status: fixture.status, message: '模拟不可用' } })
-      return respond({ ...base, space: searchParams.get('space'), ...fixture.status })
+      return respond({
+        ...base,
+        space: searchParams.get('space'),
+        ...fixture.status,
+        ...(registered ? { state: 'READY', connectionRevision: 8 } : {})
+      })
     }
     const resource = path.replace(/^(test|live)\//, '')
     if (req.method() === 'POST') {
       const data = req.postDataJSON()
       writes.push({ path, data })
+      if (resource === 'service/probe')
+        return respond({ endpoint: data.endpoint, online: true, compatible: true, version: '4.2.0' })
+      if (resource === 'service/check' || resource === 'service/save') {
+        if (resource === 'service/save') registered = true
+        return respond({
+          space: 'test',
+          tenant: 'lab',
+          version: '4.2.0',
+          gpu: ['GPU'],
+          sdk: 'DeepStream',
+          origins: [approved],
+          servers: [{ id: 'zlm', name: 'relay.test', origin: approved }],
+          restart: true,
+          resources: true
+        })
+      }
       if (resource === 'validate')
         return respond({
           digest,
@@ -141,10 +218,49 @@ async function open(
       return route.fulfill({ status: 400, json: { status: 400, message: '不支持的操作' } })
     }
     const graph = fixture.graph
+    if (resource === 'catalog' && fixture.catalogFailed)
+      return route.fulfill({ status: 503, json: { status: 503, message: '目录暂时不可用' } })
     const routes: Record<string, unknown> = {
-      cameras: fixture.channel ? [{ deviceId: 'west', version: 3, ref: 'jl-3' }] : [],
+      service: {
+        active: false,
+        revision: 7,
+        credential: 'NONE',
+        endpoint: '',
+        configured: [],
+        candidates: [endpoint],
+        privateHttps: true,
+        tenant: '',
+        mounted: false,
+        manual: false,
+        origins: [],
+        servers: []
+      },
+      'service/discover': [{ endpoint, online: true, compatible: true, version: '4.2.0' }],
+      resources: fixture.unsupported
+        ? { unsupported: true, restart: false }
+        : {
+            instance: 'test',
+            restart: true,
+            busy: fixture.busy,
+            sampled_at: 1700000000000,
+            uptime_s: 3600,
+            gpus: [
+              {
+                index: 0,
+                name: 'GPU TEST',
+                utilization: 31,
+                temperature_c: 39,
+                power_w: 60,
+                memory_used_mib: 1024,
+                memory_total_mib: 8192
+              }
+            ]
+          },
+      cameras: fixture.channel
+        ? [{ deviceId: 'west', version: fixture.outdated ? 2 : 3, ref: 'jl-3', mode: 'REMOTE' }]
+        : [],
       samples: [sample],
-      catalog: { items: [], next: 0 },
+      catalog: { items: fixture.catalog || [], next: 0 },
       discovery: { families: [], operator_schema: { $defs: {} }, operators: {}, operator_metadata: {} },
       graphs: graph ? [{ graph: graph.graph, target: 'COMPLETED', revision: 1, updated_ms: 5000 }] : [],
       'graphs/gate': { target: 'COMPLETED', revision: 1, node: { state: 'EOS', revision: 1 } },
@@ -158,6 +274,108 @@ async function open(
   await expect(page.locator('.va-shell')).toBeVisible()
   return { requests, writes, streams, failures }
 }
+
+test('一级菜单首次接入验证后注册，探测不带密钥，注册后进入服务运维', async ({ page }) => {
+  const audit = await open(page, '?section=overview', {
+    top: true,
+    status: { state: 'UNREGISTERED', spaces: [], actions: ['query', 'configure', 'operate'] }
+  })
+  await expect(page).toHaveURL(/#\/video-analytics\/overview/)
+  await expect(page.getByText('接入视频分析服务', { exact: true })).toBeVisible()
+  await expect(page.locator('button.va-service').first()).toHaveAttribute('aria-checked', 'true')
+  const target = 'https://192.168.0.202:8443'
+  await page.locator('#va-address').fill(target)
+  await page.getByText('检测地址', { exact: true }).click()
+  await expect(page.locator('button.va-service').filter({ hasText: target })).toHaveAttribute('aria-checked', 'true')
+  expect(audit.writes).toEqual([{ path: 'service/probe', data: { endpoint: target } }])
+  await page.getByText('下一步', { exact: true }).click()
+  const key = 'qa-fixture-secret-not-used-in-any-real-system'
+  const input = page.locator('#va-access-key')
+  await expect(input).toHaveAttribute('type', 'password')
+  await page
+    .locator('.va-file input[type="file"]')
+    .setInputFiles({ name: 'access.token', mimeType: 'text/plain', buffer: Buffer.from(key) })
+  await expect(input).toHaveValue(key)
+  await page.getByText('验证连接', { exact: true }).click()
+  await expect(page.getByText('注册服务', { exact: true })).toBeVisible()
+  expect(audit.writes[1]).toEqual({
+    path: 'service/check',
+    data: { endpoint: target, expected: 7, space: 'test', token: key }
+  })
+  expect(audit.requests).not.toContain('test/graphs')
+  await page.getByText('注册服务', { exact: true }).click()
+  await expect(page).toHaveURL(/#\/video-analytics\/monitor/)
+  await expect(page.locator('.gpu-heading strong')).toContainText('GPU TEST')
+  expect(audit.writes[2]).toEqual({
+    path: 'service/save',
+    data: { ...audit.writes[1].data, links: { zlm: 'rtsp://relay.test:554' } }
+  })
+  expect(
+    await page.evaluate(() =>
+      [document.body.innerText, location.href, JSON.stringify(localStorage), JSON.stringify(sessionStorage)].join(' ')
+    )
+  ).not.toContain(key)
+  expect(audit.failures).toEqual([])
+})
+
+test('旧监控链接跳转到服务运维，繁忙时禁用重启', async ({ page }) => {
+  const audit = await open(page, '?section=monitor&space=test', {
+    top: true,
+    busy: true,
+    status: { actions: ['query', 'operate'] }
+  })
+  await expect(page).toHaveURL(/#\/video-analytics\/monitor\?space=test/)
+  await expect(page.getByText('GPU 利用率', { exact: true })).toBeVisible()
+  await expect(page.getByText('1.0 / 8.0 GiB', { exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: '重启服务' })).toBeDisabled()
+  await expect(page.getByText('接入配置', { exact: true })).toHaveCount(0)
+  expect(audit.writes).toEqual([])
+  expect(audit.failures).toEqual([])
+})
+
+test('旧节点资源缺失时只显示已有能力，查询权限不能配置或重启', async ({ page }) => {
+  const audit = await open(page, '?section=monitor&panel=settings', {
+    top: true,
+    unsupported: true,
+    status: { actions: ['query'] }
+  })
+  await expect(page.getByText('未获取使用率', { exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: '重启服务' })).toHaveCount(0)
+  await expect(page.getByText('接入配置', { exact: true })).toHaveCount(0)
+  expect(audit.requests.filter((p) => p.startsWith('service'))).toEqual([])
+  expect(audit.failures).toEqual([])
+})
+
+test('任务视频源从绑定通道选择，禁用通道不可选，图中只使用引用', async ({ page }) => {
+  const audit = await open(page, '?section=tasks', { top: true, channel: true, status: { play: true } })
+  await page.locator('.va-shell').getByText('新建任务').click()
+  await page.getByText('通道列表', { exact: true }).first().click()
+  const row = (id: string) => page.locator('tr[data-row-key="' + id + '"]').last()
+  await expect(row('north').getByRole('button', { name: '选择通道' })).toBeDisabled()
+  await row('west').getByRole('button', { name: '选择通道' }).click()
+  await expect(page.locator('.va-source-pick .ant-select-selection-item').first()).toContainText('西门')
+  await page.locator('.va-dialog .ant-tabs-tab').filter({ hasText: '高级配置' }).first().click()
+  await page.getByText('进入文本编辑', { exact: true }).click()
+  const graph = JSON.parse(await page.locator('textarea[aria-label="任务配置 JSON"]').inputValue())
+  expect(graph.sources[0].ref).toBe('jl-3')
+  expect(JSON.stringify(graph.sources)).not.toContain('rtsp://')
+  expect(audit.streams).toEqual([])
+  expect(audit.failures).toEqual([])
+})
+
+test('重绑后的旧引用禁止创建任务，刷新后可从视频通道直接创建', async ({ page }) => {
+  const fixture = { top: true, channel: true, outdated: true }
+  const audit = await open(page, '?section=resources', fixture)
+  const west = page.locator('tr[data-row-key="west"]').first()
+  await expect(west.getByRole('button', { name: '新建任务' })).toBeDisabled()
+  await expect(west.getByText('通道已改绑，请重新确认映射', { exact: true })).toBeVisible()
+  fixture.outdated = false
+  await page.getByText('刷新通道', { exact: true }).click()
+  await west.getByRole('button', { name: '新建任务' }).click()
+  await expect(page.locator('.va-source-pick .ant-select-selection-item').first()).toContainText('西门')
+  expect(audit.writes).toEqual([])
+  expect(audit.failures).toEqual([])
+})
 
 for (const [state, notice] of [
   ['NOT_INSTALLED', '未安装视频分析模块'],
@@ -184,6 +402,94 @@ for (const [state, notice] of [
     expect(audit.failures).toEqual([])
   })
 }
+
+test('新建任务缺少版本时定位模型节点，刷新后可选择已发布版本并预检', async ({ page }) => {
+  const fixture = { top: true, catalog: [] as Asset[], catalogFailed: false }
+  const audit = await open(page, '?section=tasks', fixture)
+  await page.locator('.va-shell').getByText('新建任务').click()
+  const drawer = page.locator('.va-dialog')
+  const tab = (text: string) => drawer.locator('.ant-tabs-tab').filter({ hasText: text })
+  const refresh = drawer.getByRole('button', { name: '刷新模型版本' })
+  await drawer.locator('input[aria-label="任务标识"]').fill('watch')
+  await drawer.locator('.va-source-pick .ant-select').click()
+  await page.locator('.ant-select-item-option').filter({ hasText: sample.name }).click()
+  await tab('推理模型').click()
+  await drawer.getByText('添加模型节点').click()
+  await expect(drawer.getByText(/当前空间尚未注册模型.*模型仓库/)).toBeVisible()
+  const repository = drawer.getByRole('link', { name: /模型仓库/ })
+  await expect(repository).toHaveAttribute('href', /#\/video-analytics\/models\?space=test$/)
+  await expect(repository).toHaveAttribute('target', '_blank')
+  await tab('算法编排').click()
+  await drawer.getByText('添加节点', { exact: true }).click()
+  await drawer.getByText('绑定业务', { exact: true }).click()
+  await drawer.getByText('校验并预览').click()
+  await expect(drawer.locator('.ant-alert-error')).toContainText('model1')
+  await expect(refresh).toBeVisible()
+  expect(audit.writes).toEqual([])
+  fixture.catalogFailed = true
+  await refresh.click()
+  await expect(drawer.getByText(/模型目录加载失败/)).toBeVisible()
+  fixture.catalogFailed = false
+  fixture.catalog = [{ ...detector, status: 'VALIDATED' }]
+  await refresh.click()
+  await expect(drawer.getByText(/当前空间暂无已发布的模型版本/)).toBeVisible()
+  fixture.catalog = [detector, { ...detector, version: '2.0.0', status: 'DRAFT' }]
+  await refresh.click()
+  await expect(drawer.locator('.ant-alert-warning')).toHaveCount(0)
+  await drawer.locator('.va-list-line .ant-select').last().click()
+  const choices = page.locator('.ant-select-dropdown:visible .ant-select-item-option')
+  await expect(choices).toHaveCount(1)
+  await expect(choices.first()).toContainText('YOLOX-S · 1.0.0')
+  await page.keyboard.press('Enter')
+  await drawer.getByText('校验并预览').click()
+  await expect(drawer.getByText('发布影响')).toBeVisible()
+  expect(audit.requests.filter((p) => p === 'test/graphs')).toHaveLength(1)
+  expect(audit.writes).toHaveLength(1)
+  expect(audit.writes[0].path).toBe('test/validate')
+  expect(audit.writes[0].data.graph).toMatchObject({
+    graph: 'watch',
+    pipeline: { tracker: 'nvdcf' },
+    sources: [{ id: 'view', ref: sample.ref }],
+    models: [
+      {
+        id: 'model1',
+        mode: 'primary',
+        provider: {
+          id: 'yolox-s',
+          version: '1.0.0',
+          variant: 'default',
+          capability: 'object.person.detect',
+          contract: '1'
+        }
+      }
+    ]
+  })
+  expect(audit.failures).toEqual([])
+})
+
+test('模板只允许选择能力标识和接口版本均匹配的已发布模型', async ({ page }) => {
+  const template: Asset = {
+    ...detector,
+    kind: 'template',
+    id: 'watch',
+    definition: {
+      kind: 'template',
+      id: 'watch',
+      title: '区域监测',
+      version: '1.0.0',
+      providers: { main: { capability: 'object.person.detect', contract: '2' } }
+    }
+  }
+  const audit = await open(page, '?section=tasks', { catalog: [detector, template] })
+  await page.locator('.va-shell').getByText('新建任务').click()
+  await page.locator('.va-dialog .va-field .ant-select').first().click()
+  await expect(page.getByText('暂无符合此模板能力和接口版本的已发布模型。')).toBeVisible()
+  await page.locator('.va-dialog input[aria-label="任务标识"]').click()
+  await page.locator('.va-dialog .ant-drawer-close').click()
+  await expect(page.locator('.va-dialog')).not.toBeVisible()
+  expect(audit.writes).toEqual([])
+  expect(audit.failures).toEqual([])
+})
 
 test('任务校验摘要失效后须重新预览，确认后只发布一次', async ({ page }) => {
   const audit = await open(page, '?section=tasks')

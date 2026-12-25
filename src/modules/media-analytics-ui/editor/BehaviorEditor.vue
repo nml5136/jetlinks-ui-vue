@@ -89,7 +89,7 @@
         <a-checkbox
           v-if="fieldType(field)"
           :checked="!!parameter(node[key])"
-          @change="(e) => toggle(key, field, e.target.checked)"
+          @change="(e) => toggle(String(key), field, e.target.checked)"
         >
           {{ tr('作为可配置参数') }}
         </a-checkbox>

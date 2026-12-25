@@ -1,6 +1,16 @@
 export type Scope = 'test' | 'live'
-export type Action = 'query' | 'save' | 'manage' | 'publish' | 'review' | 'evidence'
-export type Section = 'overview' | 'live' | 'tasks' | 'algorithms' | 'models' | 'points' | 'events' | 'lab' | 'monitor'
+export type Action = 'query' | 'save' | 'manage' | 'publish' | 'review' | 'evidence' | 'configure' | 'operate'
+export type Section =
+  | 'overview'
+  | 'resources'
+  | 'live'
+  | 'tasks'
+  | 'algorithms'
+  | 'models'
+  | 'points'
+  | 'events'
+  | 'lab'
+  | 'monitor'
 export interface Status {
   state: 'READY' | 'UNREGISTERED' | 'NOT_INSTALLED' | 'UNAVAILABLE' | 'NOT_READY' | 'INCOMPATIBLE' | 'DENIED'
   spaces?: Scope[]
@@ -8,6 +18,7 @@ export interface Status {
   play?: boolean
   snapshot?: boolean
   upload?: boolean
+  connectionRevision?: number
   actions?: Action[]
   capabilities?: {
     sdk: string
@@ -32,6 +43,7 @@ export interface Channel {
   keepAlive: boolean
 }
 export interface SourceMapping {
+  mode?: 'MOUNTED' | 'REMOTE' | 'PINNED'
   deviceId: string
   version: number
   ref?: string
@@ -401,4 +413,71 @@ export interface Rollout {
   warmups?: Fields
   history?: Fields[]
   request?: { placement: string; provider: Provider; groups: { graph: string; expected: number }[][] }
+}
+
+export interface StationCandidate {
+  endpoint: string
+  online: boolean
+  version?: string
+  compatible: boolean
+}
+export interface RelayMapping {
+  id: string
+  name: string
+  origin: string
+}
+export interface Registration {
+  endpoint: string
+  active: boolean
+  revision: number
+  credential: 'STORED' | 'FILE' | 'NONE'
+  configured: Scope[]
+  tenant: string
+  mounted: boolean
+  privateHttps?: boolean
+  manual: boolean
+  origins: string[]
+  servers: RelayMapping[]
+  candidates: string[]
+}
+export interface Connection {
+  endpoint: string
+  expected: number
+  space: Scope
+  token?: string
+  links?: Record<string, string>
+}
+export interface Handshake {
+  tenant: string
+  space: Scope
+  sdk: string
+  version: string
+  gpu: string[]
+  restart: boolean
+  resources: boolean
+  origins: string[]
+  servers: RelayMapping[]
+}
+export interface GpuUsage {
+  index: number
+  name: string
+  utilization?: number | null
+  memory_used_mib?: number | null
+  memory_total_mib?: number | null
+  temperature_c?: number | null
+  power_w?: number | null
+}
+export interface StationResources {
+  unsupported?: boolean
+  instance?: string
+  sampled_at?: number
+  restart: boolean
+  busy?: boolean
+  uptime_s?: number
+  gpus?: GpuUsage[]
+  cpu_percent?: number
+  disk_total_mib?: number
+  disk_used_mib?: number
+  memory_total_mib?: number
+  memory_used_mib?: number
 }

@@ -120,6 +120,8 @@ export function renameNode(graph: Graph, node: Operator, value: string) {
   node.id = value
   return true
 }
+export class MissingModelVersion extends Error {}
+
 export function checkGraph(graph: Graph) {
   if (!identifier.test(graph.graph)) throw new Error(tr('请填写有效的任务标识'))
   if (!Array.isArray(graph.sources) || !graph.sources.length || graph.sources.some((s) => !s?.ref))
@@ -135,7 +137,9 @@ export function checkGraph(graph: Graph) {
     )
       throw new Error(tr('同类标识必须有效且不能重复'))
   }
-  if (graph.models?.some((m) => !m.provider && !m.artifact)) throw new Error(tr('请选择每个模型节点的版本'))
+  const missing = graph.models?.filter((m) => !m.provider && !m.artifact)
+  if (missing?.length)
+    throw new MissingModelVersion(tr('请为以下模型节点选择版本') + ' · ' + missing.map((m) => m.id).join(', '))
 }
 // Persist a reusable template with camera parameters and explicit provider contracts.
 // Never copy engine artifacts, live references or a bound instance into the definition.

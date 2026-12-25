@@ -31,17 +31,8 @@ import type {
 } from './api/types'
 import { sourceName, tr } from './format'
 
-export const sections: Record<Section, string> = {
-  overview: '分析总览',
-  live: '实时分析',
-  tasks: '分析任务',
-  algorithms: '算法管理',
-  models: '模型管理',
-  points: '点位监测',
-  events: '分析事件',
-  lab: '算法实验室',
-  monitor: '运行监控'
-}
+import { sectionOf, sections, pageName } from './routing'
+export { sections } from './routing'
 export interface EditorOptions {
   summary?: Summary
   mode?: 'template' | 'custom' | 'point' | 'area'
@@ -89,7 +80,7 @@ export const useWorkspace = () => {
 function makeWorkspace() {
   const route = useRoute()
   const router = useRouter()
-  const initialTab = route.query.section
+  const initialTab = sectionOf(route.name, route.meta.section || route.query.section)
   const state = reactive<Workspace>({
     status: { state: 'UNREGISTERED' },
     loading: true,
@@ -97,7 +88,7 @@ function makeWorkspace() {
     error: '',
     reload: 0,
     scope: route.query.space === 'live' ? 'live' : 'test',
-    tab: typeof initialTab === 'string' && Object.hasOwn(sections, initialTab) ? (initialTab as Section) : 'overview',
+    tab: initialTab,
     task: String(route.query.task || ''),
     channel: String(route.query.device || ''),
     graphs: [],
@@ -124,42 +115,106 @@ function makeWorkspace() {
       for (const sample of state.samples) result.push({ value: sample.ref, label: sample.name, sample: true })
     return result
   })
-  const can = (action: Action) => state.status.state === 'READY' && !!state.status.actions?.includes(action)
+  const can = (action: Action) =>
+    (state.status.state === 'READY' || action === 'configure') && !!state.status.actions?.includes(action)
   const canPublish = computed(() => can('save') && (state.scope === 'test' || can('publish')))
+  const catalogLoading = ref(false)
+  const catalogError = ref('')
+  const loadError = computed(() => [state.error, catalogError.value].filter(Boolean).join(' · '))
+  const releasedModels = computed(() => state.assets.filter((a) => a.kind === 'model' && a.status === 'RELEASED'))
+  const modelHint = computed(() => {
+    if (catalogLoading.value) return tr('正在加载模型版本')
+    if (catalogError.value) return tr('模型目录加载失败，请刷新模型版本。')
+    if (releasedModels.value.length) return ''
+    return state.assets.some((a) => a.kind === 'model')
+      ? tr('当前空间暂无已发布的模型版本，请在「模型管理 → 模型仓库」中核对版本状态。')
+      : tr('当前空间尚未注册模型，请在「模型管理 → 模型仓库」中注册、验证并发布模型版本。')
+  })
   let pending: AbortController | undefined
   let connection: AbortController | undefined
   function routeTo(tab: Section, task?: string, device?: string) {
     if (tab === 'lab' && state.scope === 'live') tab = 'overview'
+    const name = pageName(tab)
+    const directory = router.hasRoute('video-analytics')
+    if (directory && !router.hasRoute(name)) {
+      message.warning(tr('当前账号没有该页面的菜单权限'))
+      return
+    }
     state.tab = tab
     if (task !== undefined) state.task = task
     if (device !== undefined) state.channel = device
-    if (route.name === 'video-analysis') {
-      void router.replace({
-        name: route.name,
-        query: {
-          ...route.query,
-          section: tab,
-          task: state.task || undefined,
-          device: state.channel || undefined,
-          space: state.scope
-        }
-      })
+    const target = directory ? name : 'video-analysis'
+    const location = {
+      name: target,
+      query: {
+        section: directory ? undefined : tab,
+        panel: tab === 'monitor' && task !== undefined ? 'pipeline' : undefined,
+        task: state.task || undefined,
+        device: state.channel || undefined,
+        space: state.scope
+      }
     }
+    if (target === route.name) void router.replace(location)
+    else void router.push(location)
   }
   watch(
-    () => [route.name, route.query.section, route.query.device, route.query.task, route.query.space],
-    ([page, tab, device, task, space]) => {
-      if (page !== 'video-analysis') return
+    () =>
+      [
+        route.name,
+        route.meta.section,
+        route.query.section,
+        route.query.device,
+        route.query.task,
+        route.query.space
+      ] as const,
+    ([page, selected, legacy, device, task, space]) => {
+      if (typeof page !== 'string' || !Object.keys(sections).some((s) => pageName(s as Section) === page)) return
+      const target = sectionOf(page, selected || legacy)
+      if (target !== state.tab) {
+        state.inspect = undefined
+        state.editor = undefined
+        state.openTask = undefined
+      }
       const changeSpace =
         (space === 'live' || space === 'test') && space !== state.scope && state.status.spaces?.includes(space)
       if (changeSpace) void connect(space)
-      if (typeof tab === 'string' && Object.hasOwn(sections, tab)) {
-        state.tab = tab === 'lab' && state.scope === 'live' ? 'overview' : (tab as Section)
+      state.tab = target
+      if (target === 'lab' && state.scope === 'live') {
+        if (space !== 'live' && state.status.spaces?.includes('test')) void connect('test')
+        else routeTo('overview')
       }
       if (typeof task === 'string') state.task = task
       if (typeof device === 'string') state.channel = device
     }
   )
+  // A catalog retry in the task drawer must not reload the task list or discard the draft.
+  async function loadCatalog(signal: AbortSignal) {
+    const client = api(state.scope, signal)
+    catalogLoading.value = true
+    catalogError.value = ''
+    try {
+      const all: Asset[] = []
+      let after = 0
+      while (!signal.aborted) {
+        const page = await client.catalog(after)
+        all.push(...page.items)
+        if (page.items.length < 200 || page.next <= after) break
+        after = page.next
+      }
+      if (!signal.aborted) state.assets = all
+    } catch (e) {
+      if (!signal.aborted) {
+        state.assets = []
+        catalogError.value = errorText(e)
+      }
+    } finally {
+      if (!signal.aborted) catalogLoading.value = false
+    }
+  }
+  function refreshCatalog() {
+    if (pending && !pending.signal.aborted && !state.loading && !catalogLoading.value)
+      return loadCatalog(pending.signal)
+  }
   async function refresh(prefer?: string) {
     pending?.abort()
     const ctl = new AbortController()
@@ -221,25 +276,7 @@ function makeWorkspace() {
           state.discovery = undefined
         }
       ),
-      load(
-        async () => {
-          const all: Asset[] = []
-          let after = 0
-          for (;;) {
-            const page = await client.catalog(after)
-            all.push(...page.items)
-            if (page.items.length < 200 || page.next <= after || ctl.signal.aborted) break
-            after = page.next
-          }
-          return all
-        },
-        (list) => {
-          state.assets = list
-        },
-        () => {
-          state.assets = []
-        }
-      ),
+      loadCatalog(ctl.signal),
       ...(state.scope === 'test'
         ? [
             load(
@@ -261,6 +298,8 @@ function makeWorkspace() {
     state.reload++
   }
   function reset() {
+    catalogLoading.value = false
+    catalogError.value = ''
     state.graphs = []
     state.channels = []
     state.mappings = []
@@ -277,7 +316,7 @@ function makeWorkspace() {
     state.error = ''
   }
   const grants = (s: Status) =>
-    JSON.stringify([s.space, s.play, s.snapshot, s.upload, s.actions, s.capabilities?.instance])
+    JSON.stringify([s.connectionRevision, s.space, s.play, s.snapshot, s.upload, s.actions, s.capabilities?.instance])
   async function connect(space: Scope = state.scope) {
     pending?.abort()
     connection?.abort()
@@ -301,7 +340,7 @@ function makeWorkspace() {
       state.scope = info.space || space
       state.status = info
       if (info.state === 'READY') {
-        if (state.scope === 'live' && state.tab === 'lab') state.tab = 'overview'
+        if (state.scope === 'live' && state.tab === 'lab') routeTo('overview')
         await refresh()
       }
     } catch (e) {
@@ -326,7 +365,21 @@ function makeWorkspace() {
       void connect()
     }
   })
-  return { state, active, inputs, can, canPublish, refresh, connect, routeTo }
+  return {
+    state,
+    active,
+    inputs,
+    can,
+    canPublish,
+    refresh,
+    connect,
+    routeTo,
+    loadError,
+    releasedModels,
+    modelHint,
+    catalogLoading,
+    refreshCatalog
+  }
 }
 
 // Scope revisions, route changes and keep-alive suspension invalidate the old request together.

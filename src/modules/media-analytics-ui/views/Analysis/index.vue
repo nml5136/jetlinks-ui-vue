@@ -1,6 +1,6 @@
 <template>
   <j-page-container
-    :title="tr('视频分析')"
+    :title="tr(sections[state.tab])"
     :tab-list="tabs"
     :tab-active-key="state.tab"
     @tab-change="navigate"
@@ -50,6 +50,16 @@
           :tip="tr('检查分析服务')"
         />
       </div>
+      <ConnectionSetup
+        v-else-if="!ready && can('configure') && state.status.state === 'UNREGISTERED'"
+        first
+        @complete="completed"
+      />
+      <ConnectionSetup
+        v-else-if="!ready && can('configure') && configuring"
+        @complete="completed"
+        @cancel="configuring = false"
+      />
       <a-result
         v-else-if="!ready"
         class="va-empty"
@@ -58,6 +68,12 @@
         :sub-title="notice[1]"
       >
         <template #extra>
+          <a-button
+            v-if="can('configure')"
+            @click="configuring = true"
+          >
+            {{ tr('服务接入配置') }}
+          </a-button>
           <a-button
             type="primary"
             :loading="state.loading"
@@ -75,10 +91,10 @@
       </a-result>
       <template v-else>
         <a-alert
-          v-if="state.error"
+          v-if="loadError"
           type="warning"
           show-icon
-          :message="state.error"
+          :message="loadError"
           class="va-gap"
         >
           <template #action>
@@ -117,16 +133,17 @@
   </j-page-container>
 </template>
 <script setup lang="ts">
-import { computed, defineAsyncComponent, onMounted } from 'vue'
+import { computed, defineAsyncComponent, onMounted, ref, watch } from 'vue'
 import { useMenuStore } from '@/store'
 import { ArrowRightOutlined, VideoCameraOutlined, ReloadOutlined } from '@ant-design/icons-vue'
-import type { Section } from '../../api/types'
+import type { Section, Scope } from '../../api/types'
 import { provideWorkspace, sections } from '../../workspace'
 import { tr } from '../../format'
 import './surface.less'
 
 const pages = {
   overview: defineAsyncComponent(() => import('./Overview.vue')),
+  resources: defineAsyncComponent(() => import('./Channels.vue')),
   live: defineAsyncComponent(() => import('./Live.vue')),
   tasks: defineAsyncComponent(() => import('./Tasks.vue')),
   algorithms: defineAsyncComponent(() => import('./Algorithms.vue')),
@@ -138,11 +155,24 @@ const pages = {
 }
 const TaskEditor = defineAsyncComponent(() => import('../../editor/TaskEditor.vue'))
 const EventDrawer = defineAsyncComponent(() => import('../../components/EventDrawer.vue'))
-const { state, connect, routeTo } = provideWorkspace()
+const ConnectionSetup = defineAsyncComponent(() => import('./ConnectionSetup.vue'))
+const { state, can, connect, routeTo, loadError } = provideWorkspace()
+const configuring = ref(false)
+watch(
+  () => state.tab,
+  () => {
+    configuring.value = false
+  }
+)
+async function completed(scope: Scope) {
+  configuring.value = false
+  await connect(scope)
+  if (state.status.state === 'READY') routeTo('monitor')
+}
 const menu = useMenuStore()
 const ready = computed(() => state.status.state === 'READY')
 const tabs = computed(() =>
-  ready.value
+  ready.value && !menu.hasMenu('video-analytics')
     ? Object.entries(sections)
         .filter(([k]) => k !== 'lab' || state.scope === 'test')
         .map(([key, name]) => ({ key, tab: tr(name) }))

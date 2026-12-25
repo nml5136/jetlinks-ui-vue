@@ -1,6 +1,17 @@
-// Registered by Community's local module loader. Load the workbench on first navigation only.
+import { pageName, sections } from './routing'
+import type { Section } from './api/types'
+
+const page = () => import('./views/Analysis/index.vue')
 export default {
   getAsyncRoutesMap: () => ({
-    'video-analysis': () => import('./views/Analysis/index.vue')
-  })
+    ...Object.fromEntries((Object.keys(sections) as Section[]).map((section) => [pageName(section), page])),
+    VideoWorkbench: page
+  }),
+  getDefaultRoutes: () => [
+    {
+      name: 'video-analysis-legacy',
+      path: '/iot/device/video-analysis',
+      component: () => import('./LegacyEntry.vue')
+    }
+  ]
 }

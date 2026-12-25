@@ -4,14 +4,45 @@
       <strong>{{ tr('推理模型') }}</strong>
       <span class="va-muted">{{ tr('同路视频共享基础检测和跟踪结果') }}</span>
     </div>
-    <a-button
-      :disabled="(graph.models?.length || 0) >= 24"
-      @click="add"
-    >
-      <PlusOutlined />
-      {{ tr('添加模型节点') }}
-    </a-button>
+    <a-space wrap>
+      <a-button
+        :loading="catalogLoading"
+        :disabled="state.loading"
+        @click="refreshCatalog"
+      >
+        <ReloadOutlined />
+        {{ tr('刷新模型版本') }}
+      </a-button>
+      <a-button
+        :disabled="(graph.models?.length || 0) >= 24"
+        @click="add"
+      >
+        <PlusOutlined />
+        {{ tr('添加模型节点') }}
+      </a-button>
+    </a-space>
   </div>
+  <a-alert
+    v-if="modelHint && !catalogLoading && graph.models?.some((m) => !m.artifact && !m.provider)"
+    class="va-gap"
+    type="warning"
+    show-icon
+    :message="modelHint"
+  >
+    <template
+      v-if="modelsUrl"
+      #action
+    >
+      <a-button
+        :href="modelsUrl"
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        {{ tr('模型仓库') }}
+        <ExportOutlined />
+      </a-button>
+    </template>
+  </a-alert>
   <a-empty
     v-if="!graph.models?.length"
     :description="tr('仪表、画质等任务可以不挂载模型')"
@@ -109,14 +140,34 @@
   </div>
 </template>
 <script setup lang="ts">
-import { PlusOutlined, DeleteOutlined } from '@ant-design/icons-vue'
-import { computed } from 'vue'
+import { PlusOutlined, DeleteOutlined, ExportOutlined, ReloadOutlined } from '@ant-design/icons-vue'
+import { computed, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import type { Graph, Placement } from '../api/types'
 import { term, tr } from '../format'
+import { pageName } from '../routing'
+import { useWorkspace } from '../workspace'
 import { unique, labelOptions } from './graph'
 import ProviderPick from './ProviderPick.vue'
 const props = defineProps<{ graph: Graph }>()
+const { state, modelHint, catalogLoading, refreshCatalog } = useWorkspace()
+const router = useRouter()
+const modelsUrl = computed(() => {
+  const directory = router.hasRoute('video-analytics')
+  const name = directory ? pageName('models') : 'video-analysis'
+  if (router.hasRoute(name))
+    return router.resolve({ name, query: { space: state.scope, section: directory ? undefined : 'models' } }).href
+})
 const modes = computed(() => ['primary', 'frame', 'object', 'field'].map((value) => ({ value, label: term(value) })))
+// V4 requires tracking exactly when the graph has a primary detector.
+watch(
+  () => !!props.graph.models?.some((m) => m.mode === 'primary'),
+  (primary) => {
+    const pipeline = props.graph.pipeline
+    if (!primary) pipeline.tracker = 'off'
+    else if (pipeline.tracker === 'off') pipeline.tracker = 'nvdcf'
+  }
+)
 function add() {
   const items = (props.graph.models ??= [])
   items.push({ id: unique(items, 'model'), mode: items.length ? 'frame' : 'primary' })

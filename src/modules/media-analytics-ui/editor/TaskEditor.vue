@@ -263,7 +263,7 @@ import { api, errorText } from '../api'
 import type { Asset, Graph, Preview, Fleet, Instance } from '../api/types'
 import { useWorkspace, useAction, type EditorOptions } from '../workspace'
 import { tr, term, copy, pretty, emptyGraph } from '../format'
-import { addArea, checkGraph, modelProvider, identifier, startInstance } from './graph'
+import { addArea, checkGraph, MissingModelVersion, modelProvider, identifier, startInstance } from './graph'
 import GraphView from '../components/GraphView.vue'
 import RecordView from '../components/RecordView.vue'
 import TemplateEditor from './TemplateEditor.vue'
@@ -378,7 +378,10 @@ onMounted(async () => {
       graph.value = data
     } else {
       initTemplate(firstTemplate)
-      if (opt.model) graph.value.models = [{ id: 'main', mode: 'primary', provider: modelProvider(opt.model) }]
+      if (opt.model) {
+        graph.value.models = [{ id: 'main', mode: 'primary', provider: modelProvider(opt.model) }]
+        graph.value.pipeline.tracker = 'nvdcf'
+      }
       if (opt.mode === 'area') addArea(graph.value)
     }
     baseline.value = inputs.value
@@ -428,7 +431,12 @@ function validate() {
       delete value.instance
     }
     if (changes !== rev) return
-    checkGraph(value)
+    try {
+      checkGraph(value)
+    } catch (e) {
+      if (e instanceof MissingModelVersion && !raw.value && mode.value === 'custom') section.value = 'models'
+      throw e
+    }
     if (editing)
       for (const p of value.points || []) {
         const before = original.value?.points?.find((old) => old.id === p.id)

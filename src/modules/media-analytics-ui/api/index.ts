@@ -1,7 +1,12 @@
-import { request as platform, type Request } from '@jetlinks-web/core'
+import { request } from '@jetlinks-web/core'
 import { isAxiosError } from 'axios'
 import type {
   AnalysisEvent,
+  Connection,
+  Handshake,
+  Registration,
+  StationCandidate,
+  StationResources,
   Asset,
   Channel,
   Decision,
@@ -27,7 +32,6 @@ import type {
   Trace
 } from './types'
 
-const request: Pick<Request, 'get' | 'post'> = platform
 const base = '/media/analytics'
 const part = (key: string) => encodeURIComponent(key)
 export const graphPath = (id: string) => '/graphs/' + part(id)
@@ -111,6 +115,16 @@ export function api(scope: Scope, signal?: AbortSignal) {
   const get = <T>(route: string) => json<T>(path + route, undefined, signal)
   const post = <T>(route: string, data: object) => json<T>(path + route, data, signal)
   return {
+    configuration: () => json<Registration>(base + '/service?space=' + scope, undefined, signal),
+    discover: () => json<StationCandidate[]>(base + '/service/discover', undefined, signal),
+    probe: (endpoint: string) => json<StationCandidate>(base + '/service/probe', { endpoint }, signal),
+    check: (data: Connection) => json<Handshake>(base + '/service/check', data, signal),
+    registerStation: (data: Connection) => json<Handshake>(base + '/service/save', data, signal),
+    disconnect: (expected: number, offline: boolean) =>
+      json<{ removed: boolean }>(base + '/service/remove', { expected, space: scope, confirm: true, offline }, signal),
+    resources: () => get<StationResources>('/resources'),
+    restart: (instance: string, expected: number) =>
+      post<{ accepted: boolean; instance: string }>('/restart', { instance, space: scope, confirm: true, expected }),
     bindings: () => json<Channel[]>('/media/bindings', undefined, signal),
     cameras: () => get<SourceMapping[]>('/cameras'),
     samples: () => get<Sample[]>('/samples'),

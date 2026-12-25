@@ -191,7 +191,7 @@ const aiStore = useAIStore()
 const permissionStore = useAuthStore();
 const hasVideoAnalysis = computed(() => {
     const device = instanceStore.current;
-    if (!device?.id || !menuStory.hasMenu('video-analysis')) return false;
+    if (!device?.id || !(menuStory.hasMenu('video-analytics-live') || menuStory.hasMenu('video-analysis'))) return false;
     return [device.metadata, device.productMetadata].some(raw => {
         try {
             const model = typeof raw === 'string' ? JSON.parse(raw) : raw;
@@ -201,9 +201,12 @@ const hasVideoAnalysis = computed(() => {
         }
     });
 });
-const openVideoAnalysis = () => menuStory.jumpPage('video-analysis', {
-    query: { device: String(instanceStore.current.id), section: 'live' }
-});
+const openVideoAnalysis = () => {
+    const live = menuStory.hasMenu('video-analytics-live');
+    menuStory.jumpPage(live ? 'video-analytics-live' : 'video-analysis', {
+        query: { device: String(instanceStore.current.id), section: live ? undefined : 'live' }
+    });
+};
 const _arr = ['agent-device-gateway', 'agent-media-device-gateway']
 const getStatus = (id: string) => {
     if(statusRef.value){
