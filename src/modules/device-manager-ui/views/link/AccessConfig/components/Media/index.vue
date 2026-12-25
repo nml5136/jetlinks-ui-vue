@@ -75,12 +75,14 @@
                 </a-col>
             </a-row>
         </div>
-        <div v-else-if="channel === 'gb28181'">
-            <GB28181 :provider="props.provider" :data="props.data"></GB28181>
-        </div>
-        <div v-else-if="channel === 'onvif'">
-            <Onvif :provider="props.provider" :data="props.data"></Onvif>
-        </div>
+        <StationGateway
+            v-else-if="provider.id === 'gb28181-2016' || provider.id === 'onvif'"
+            :key="provider.id + id"
+            :provider="provider.id"
+            :title="provider.name"
+            :gateway-id="id === ':id' ? undefined : id"
+            :enabled="data?.state?.value === 'enabled' || data?.state === 'enabled'"
+        />
         <div v-else-if="channel === 'plugin'">
             <Plugin
                 :bindProduct="bindProduct"
@@ -93,8 +95,7 @@
 
 <script lang="ts" setup name="AccessMedia">
 import { onlyMessage } from '@jetlinks-web/utils';
-import GB28181 from './GB28181.vue';
-import Onvif from './Onvif.vue';
+import StationGateway from './StationGateway.vue';
 import Plugin from '../Plugin/index.vue';
 import { update, save } from '../../../../../api/link/accessConfig';
 import { useI18n } from 'vue-i18n';
